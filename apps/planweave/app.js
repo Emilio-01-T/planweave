@@ -1,8 +1,10 @@
 "use strict";
+import {templates,renderMap} from "./map.js";
+let partId="";
 const $=s=>document.querySelector(s);
 const kinds={plan:"Piani",document:"Documenti",review:"Code Review",architecture:"Architettura",requirement:"Requisiti",decision:"Decisioni",task:"Attività",guide:"Guide"};
 const states={pending:"In attesa",approved:"Approvato",changes:"Modifiche richieste",cancelled:"Annullato",superseded:"Superato",answered:"Risposto"};
-const events={...states,published:"Pubblicato",link:"Collegamento",comment:"Commento",question:"Ask this session",task:"Attività",done:"Completata",reopen:"Riaperta",archive:"Archivio",bookmark:"Segnalibro"};
+const events={...states,published:"Pubblicato",link:"Collegamento",comment:"Commento",question:"Ask this session",opinion:"Parere AI",handoff:"Passaggio di consegne",task:"Attività",done:"Completata",reopen:"Riaperta",archive:"Archivio",bookmark:"Segnalibro"};
 const mobile=matchMedia("(max-width:960px)");
 let rows=[],current,projects=[],filter="inbox",pin="",timer,requestNumber=0,editParent="";
 const dom=(tag,label)=>{const n=document.createElement(tag);n.textContent=label;return n};
@@ -51,18 +53,22 @@ function frame(id){
   const child=dom("iframe","");child.title="Revisione "+id;child.src=`/r/${id}/editor`;return child;
 }
 async function openItem(){
-  const id=location.hash.slice(1);
+  const [id,part]=location.hash.slice(1).split("/");
   if(!id){current=null;$("#toolbar").hidden=$("aside").hidden=true;$("#panes").replaceChildren();draw();return}
   if(!/^[a-f0-9-]+$/.test(id))return;
   const item=await api(`/r/${id}/detail`);
-  if(location.hash!=="#"+id)return;
+  if(location.hash.split("/")[0]!=="#"+id)return;
   if(current?.id!==id){
     if(current?.project!==item.project)pin="";
+    partId="";$("#selection").replaceChildren();
+    $("#map").textContent="Mappa";$("#mode").value="comment";$("#context").hidden=true;
     $("#panes").replaceChildren(...(pin && pin!==id?[frame(pin)]:[]),frame(id));
     if(mobile.matches)$("nav").hidden=true;
     $("#message textarea").value=localStorage.getItem("note:"+id)||"";
   }
   current=item;
+  $("#map").hidden=!item.content.includes("```plannotator-diagram");
+  if(part && !$("#map").hidden && partId!==decodeURIComponent(part))await showMap(decodeURIComponent(part));
   $("#toolbar").hidden=false;$("#title").textContent=item.title;$("#state").textContent=states[item.state];
   $("#star").textContent=item.bookmark?"★":"☆";
   $("#split").textContent=pin?"Chiudi confronto":"Affianca";
@@ -81,8 +87,10 @@ async function openItem(){
     const entry=dom("article","");
     entry.append(dom("small",`${events[e.action]} · ${new Date(e.created).toLocaleString()}`));
     entry.append(dom("div",data.text||data.feedback||data.notes||""));
+    if(data.part)entry.append(button(data.part,()=>showMap(data.part)));
     if(e.answer)entry.append(dom("p",e.answer));
-    if(e.action==="question"&&!e.answer)entry.append(dom("small","In attesa della sessione"));
+    if(data.recipient)entry.append(dom("small",`${data.recipient} · ${e.delivered?"Ricevuto":"In attesa della sessione"}`));
+    for(const source of data.sources??[])entry.append(button("Fonte "+source.slice(0,8),()=>location.hash=source));
     if(e.action==="task"){
       const last=item.events.findLast(other=>JSON.parse(other.body).task===e.seq);
       const done=last?.action==="done";
@@ -94,6 +102,36 @@ async function openItem(){
   if(item.session==="operator")$("#mode").value="comment";
   draw();
 }
+async function showMap(selected){
+  const id=current.id;
+  const data=await api(`/r/${id}/diagram`);
+  if(current.id!==id)return;
+  const map=renderMap(data,(part,edges)=>{
+    partId=part?.id||"";
+    history.replaceState(null,"","#"+id+(partId?"/"+encodeURIComponent(partId):""));
+    const box=$("#selection");box.replaceChildren();
+    if(!part)return;
+    $("aside").hidden=false;
+    box.append(dom("strong",part.title),dom("small"," · "+part.id));
+    for(const edge of edges)box.append(dom("div",`${edge.from} → ${edge.to}: ${edge.title}`));
+    for(const ref of part.refs){
+      box.append(dom("div",ref.kind==="file"?`${ref.path}:${ref.start||1}`:ref.title));
+    }
+    box.append(button("Analizza impatto",()=>{
+      $("#message textarea").value=`Quali effetti avrebbe una modifica a ${part.title}? Distingui le prove dalle ipotesi e indica i test coinvolti.`;
+      $("#mode").value=current.session!=="operator"?"question":"opinion";
+      prepareContext();
+      $("#message textarea").focus();
+    }));
+  },selected);
+  $("#panes").lastElementChild.replaceWith(map);
+  $("#map").textContent="Documento";
+}
+$("#map").onclick=()=>{
+  if(!$("#panes .map"))return showMap();
+  partId="";history.replaceState(null,"","#"+current.id);
+  $("#panes .map").replaceWith(frame(current.id));$("#selection").replaceChildren();$("#map").textContent="Mappa";
+};
 function download(item){
   const a=dom("a","");a.download=item.id+".json";a.href=URL.createObjectURL(new Blob([JSON.stringify(item,null,2)],{type:"application/json"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
@@ -102,6 +140,7 @@ async function action(action,body){await api(`/r/${current.id}/action`,{action,.
 function compose(item,read=false){
   const form=$("#compose"), fields=form.elements;
   editParent=item?.id||"";
+  $("#preview").replaceChildren();$("#template").value="";$("#template").hidden=!!item;
   options(fields.project,projects.map(p=>[p,p]),item?.project||$("#projects").value||projects[0]);
   options(fields.kind,Object.entries(kinds),item?.kind||"document");
   fields.title.value=item?.title||"";fields.content.value=item?.content||"";
@@ -111,6 +150,16 @@ function compose(item,read=false){
   $("footer button:last-child").hidden=read;
   $("dialog").showModal();
 }
+$("#template").onchange=e=>{
+  const key=e.target.value,f=$("#compose").elements;
+  if(key && (!f.content.value || confirm("Sostituire la bozza con il modello?"))){
+    f.content.value=templates[key];f.kind.value=key==="flow"?"architecture":key;
+  }
+};
+$("#previewButton").onclick=async()=>{
+  const data=await api("/api/preview",{content:$("#compose textarea").value});
+  $("#preview").replaceChildren(renderMap(data));
+};
 $("#compose").onsubmit=async e=>{
   e.preventDefault();const f=e.target.elements;
   if(f.content.readOnly)return;
@@ -118,9 +167,39 @@ $("#compose").onsubmit=async e=>{
   $("dialog").close();location.hash=row.id;await refresh();
 };
 $("#message textarea").oninput=e=>localStorage.setItem("note:"+current.id,e.target.value);
+function prepareContext(){
+  const mode=$("#mode").value;
+  $("#context").hidden=!["question","opinion","handoff"].includes(mode);
+  if($("#context").hidden)return;
+  const available=rows.filter(r=>r.project===current.project);
+  const sessions=new Set(available.map(r=>r.session).filter(s=>s!=="operator"));
+  const recipient=$("#recipient");
+  options(recipient,mode==="question"?[[current.session,current.session]]:[["","Scegli una sessione…"],...[...sessions].map(s=>[s,s])]);
+  recipient.disabled=mode==="question";
+  const sources=$("#sources");sources.replaceChildren();
+  function estimate(){
+    const selected=[...sources.querySelectorAll("input:checked")];
+    const size=selected.reduce((sum,n)=>sum+Number(n.dataset.chars),0);
+    $("#estimate").textContent=`${selected.length} fonti · circa ${Math.ceil(size/4)} token`;
+  }
+  for(const item of [current,...available.filter(r=>r.id!==current.id)]){
+    const label=dom("label",""),check=dom("input","");
+    check.type="checkbox";check.value=item.id;check.checked=item.id===current.id;
+    check.dataset.chars=item.chars??item.content.length;check.onchange=estimate;
+    label.append(check,`${item.title} · v${item.version}`);sources.append(label);
+  }
+  estimate();
+}
+$("#mode").onchange=prepareContext;
 $("#message").onsubmit=async e=>{
   e.preventDefault();const field=$("#message textarea"),id=current.id,value=field.value;
-  await action($("#mode").value,{text:value});
+  const data={text:value,part:partId};
+  if(!$("#context").hidden){
+    data.recipient=$("#recipient").value;
+    if(!data.recipient)return notify("Scegli la sessione del progetto a cui inviare il messaggio");
+    data.sources=[...$("#sources input:checked")].map(n=>n.value);
+  }
+  await action($("#mode").value,data);
   if(current.id===id && field.value===value){field.value="";localStorage.removeItem("note:"+id)}
 };
 $("#create").onclick=()=>compose();

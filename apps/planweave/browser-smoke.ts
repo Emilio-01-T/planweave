@@ -39,6 +39,18 @@ try {
       await page.getByText("Approvato",{exact:true}).first().waitFor({timeout:4000});
     }
   }
+  await page.click("#create");
+  await page.selectOption("#template","architecture");
+  await page.fill("#compose input[name=title]","Prova mappa");
+  await page.click("#previewButton");
+  await page.locator("#preview .map img").waitFor();
+  await page.click("footer button:last-child");
+  await page.click("#map");
+  await page.locator("#panes .map button[aria-label=API]").click();
+  await page.getByText("Analizza impatto").click();
+  assert.ok(page.url().endsWith("/api"));
+  await page.reload();
+  await page.locator("#panes .map .chosen").waitFor();
   assert.deepEqual(errors,[]);
 }finally{
   await browser.close();await http.stop(true);server.close();

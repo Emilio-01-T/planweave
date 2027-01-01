@@ -30,3 +30,15 @@ dialog::backdrop{background:#0007}#compose{display:grid;gap:10px}#compose textar
 output{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:12px 18px;border-radius:10px;z-index:5}
 @media(max-width:960px){aside,nav{position:fixed;top:56px;bottom:0;z-index:2;max-width:94vw}aside{right:0}nav{left:0}#panes{flex-direction:column}iframe{width:100%;min-height:0}#toolbar{font-size:12px}#title{flex-basis:60%}}
 @media(max-width:550px){header strong{display:none}header{padding:6px}#toolbar{gap:4px;padding:6px}}
+.map{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.map>div:first-child{padding:10px;display:flex;gap:6px;align-items:center}
+.map>div:nth-child(2){overflow:auto;flex:1}
+.map>div>div{position:relative;width:100%}
+.map img{display:block;width:100%}
+.map>div>div button{position:absolute;background:transparent;border:2px solid transparent;padding:0}
+.map button.aggiunto{border-color:#369964}
+.map button.modificato{border-color:#d58b23}
+.map>div>div button:is(:hover,.chosen){border-color:#2585dd;background:#2585dd1c}
+#selection{overflow-wrap:anywhere}
+#sources{max-height:160px;overflow:auto}#sources label{display:block;cursor:pointer}
+#context{padding:10px 0}#context summary{cursor:pointer}

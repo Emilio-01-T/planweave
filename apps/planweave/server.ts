@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { timingSafeEqual } from "node:crypto";
 import { createStore, Problem, requireThat, text, type Item } from "./store";
 import {openPackedApp,packedAppResponse,type PackedApp} from "../../packages/shared/packed-app";
+import {architecture} from "./architecture";
 
 type Settings = { origin: string; database: string; keys: Record<string,string> };
 const json = Response.json;
@@ -91,10 +92,12 @@ export function app(config:Settings) {
       throw new Problem(404,"Asset assente");
     }
     if(path==="/app.js" && read) return new Response(Bun.file(`${root}/app.js`));
+    if(path==="/map.js" && read) return new Response(Bun.file(`${root}/map.js`));
+    if(path==="/api/preview" && req.method==="POST")return json(await architecture(text((await req.json()).content,1024*1024)));
     if(path==="/style.css" && read) return new Response(Bun.file(`${root}/style.css`));
     if(path==="/api/items" && read) {
       const query=(url.searchParams.get("q")??"").toLowerCase();
-      const rows=db.query<{project:string},[string]>(`SELECT id,project,title,kind,series,version,state,created,branch,base,archived,bookmark
+      const rows=db.query<{project:string},[string]>(`SELECT id,project,title,kind,series,version,state,created,branch,base,archived,bookmark,session,length(content) AS chars
         FROM items WHERE instr(lower(title||' '||project||' '||content),?1)>0 OR EXISTS
         (SELECT 1 FROM events WHERE item=items.id AND instr(lower(body||coalesce(answer,'')),?1)>0)
         ORDER BY bookmark DESC,created DESC`).all(query);
@@ -115,6 +118,10 @@ export function app(config:Settings) {
     const versions=()=>db.query("SELECT id,version,created AS timestamp,state FROM items WHERE series=? ORDER BY version").all(series);
     if(read) switch(target) {
       case "/editor":return editor(row);
+      case "/diagram":{
+        const previous=db.query<{content:string},[string,number]>("SELECT content FROM items WHERE series=? AND version=?").get(series,version-1);
+        return json(await architecture(content,previous?.content));
+      }
       case "/detail":return json({...row,versions:versions(),events:db.query("SELECT * FROM events WHERE item=? ORDER BY seq").all(id),
         links:db.query("SELECT id,title,version FROM items JOIN links ON (items.id=a OR items.id=b) WHERE (a=? OR b=?) AND id<>?").all(id,id,id)});
       case "/api/plan": {
@@ -203,7 +210,10 @@ if(import.meta.main) {
   const agent=Bun.serve({...limits,unix:socket,fetch:instance.plugin});
   chmodSync(socket,0o600);
   const web=Bun.serve({...limits,hostname:"127.0.0.1",port,fetch:instance.web});
+  const gatewayPath=process.env.PLANWEAVE_WEB_SOCKET;
+  const gateway=gatewayPath?Bun.serve({...limits,unix:gatewayPath,fetch:instance.web}):undefined;
+  if(gatewayPath)chmodSync(gatewayPath,0o660);
   console.log(`Planweave: ${origin}`);
-  const stop=async()=>{await Promise.all([agent.stop(true),web.stop(true)]);instance.close();};
+  const stop=async()=>{await Promise.all([agent.stop(true),web.stop(true),gateway?.stop(true)]);instance.close();};
   process.once("SIGINT",stop);process.once("SIGTERM",stop);
 }

@@ -4,6 +4,29 @@ import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {app} from "./server";
 import {connect} from "../opencode-plugin/planweave";
+import {archive} from "./archive";
+import {createStore} from "./store";
+
+test("backup con WAL attivo e importazione su archivio vuoto preservano decisioni e fonti",async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"planweave-archive-"));
+  const src=join(dir,"db");
+  const store=createStore(src);
+  try{
+    const item=store.publish("demo",{...plan,request:"abc",session:"one"});
+    store.annotate(item.id,"question",{text:"Dove?"});
+    store.decide(item.id,"changes",{feedback:"Correggi"});
+    await archive("backup",src,src+".backup");
+    await archive("restore",src+".backup",src+".copy");
+    await archive("export",src+".copy",src+".json");
+    await archive("import",src+".json",src+".import");
+    const copy=createStore(src+".import");
+    try{
+      expect(copy.get(item.id)).toEqual(store.get(item.id));
+      expect(copy.pending("demo","one")).toEqual(store.pending("demo","one"));
+    }finally{copy.db.close()}
+    await expect(archive("import",src+".json",src)).rejects.toThrow();
+  }finally{store.db.close();rmSync(dir,{recursive:true,force:true})}
+});
 
 async function fixture(run:(context:ReturnType<typeof start>)=>Promise<void>){
   const dir=mkdtempSync(join(tmpdir(),"planweave-"));
@@ -26,6 +49,27 @@ function start(dir:string){
     restart(){server.close();server=app(config)},async stop(){await agent.stop(true);server.close()}};
 }
 const plan={kind:"plan",title:"Piano",content:"# Piano\n\nTest di persistenza"};
+test("secondo parere limitato alle fonti scelte nello stesso progetto",()=>fixture(async({web,plugin,other})=>{
+  const first=plugin(),second=plugin("second");
+  const record=await first.call<{id:string}>("/publish",{...plan,request:"plan"});
+  const foreign=await other().call<{id:string}>("/publish",{...plan,request:"other"});
+  await second.publish({...plan,title:"Secondo"});
+  const path=`/r/${record.id}/action`;
+  const request={action:"opinion",recipient:"second",text:"Quale modifica?"};
+  expect((await web(path,{...request,sources:[foreign.id]})).status).toBe(403);
+  expect((await web(path,{...request,sources:[]})).status).toBe(200);
+  expect(await first.call("/events")).toEqual([]);
+  await second.receive(async prompt=>{
+    expect(prompt).not.toContain("Test di persistenza");
+    return "Mostra il piano";
+  });
+  expect((await web(path,{...request,sources:[record.id]})).status).toBe(200);
+  await second.receive(async prompt=>{
+    expect(prompt).toContain("Test di persistenza");
+    return "Verificato";
+  });
+  await expect(second.call("/read",{id:record.id})).rejects.toThrow();
+}));
 test("pubblicazione, riavvio, feedback offline e riconnessione su socket Unix",()=>fixture(async({web,plugin,restart})=>{
   const published=await plugin().publish(plan);
   const id=published.split("#")[1].split(" ")[0];

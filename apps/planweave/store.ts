@@ -37,13 +37,16 @@ export function createStore(path: string) {
     CREATE TABLE links(a TEXT REFERENCES items(id), b TEXT REFERENCES items(id), PRIMARY KEY(a,b));
     PRAGMA user_version=1;
   `))();
+  db.exec(`CREATE TABLE IF NOT EXISTS assignments(
+    seq INTEGER PRIMARY KEY REFERENCES events(seq), recipient TEXT NOT NULL
+  );`);
   function get(id: string) {
     const row = db.query<Item,[string]>("SELECT * FROM items WHERE id=?").get(id);
     requireThat(row, 404, "Revisione assente");
     return row;
   }
   function event(id:string, action:string, body:unknown) {
-    db.run("INSERT INTO events(item,action,body,created) VALUES(?,?,?,?)", [id,action,JSON.stringify(body),Date.now()]);
+    return db.run("INSERT INTO events(item,action,body,created) VALUES(?,?,?,?)", [id,action,JSON.stringify(body),Date.now()]).lastInsertRowid;
   }
   const publish = db.transaction((project:string, input:Record<string,unknown>) => {
     const session = text(input.session), request = text(input.request), kind = text(input.kind);
@@ -76,7 +79,18 @@ export function createStore(path: string) {
   });
   const annotate = db.transaction((id:string,action:string,body:Record<string,unknown>) => {
     const item=get(id);
-    if(action==="link") {
+    if(action==="question" || action==="handoff" || action==="opinion"){
+      const recipient=body.recipient?text(body.recipient):item.session;
+      requireThat(recipient!=="operator" && db.query("SELECT 1 FROM items WHERE project=? AND session=?").get(item.project,recipient),403,"Sessione non disponibile per questo progetto");
+      requireThat(action!=="question" || recipient===item.session,403);
+      const ids=body.sources??[id];
+      requireThat(Array.isArray(ids));
+      const sources=[...new Set(ids.map(v=>text(v)))];
+      for(const source of sources)requireThat(get(source).project===item.project,403);
+      const seq=event(id,action,{text:text(body.text,32000),part:body.part?text(body.part):"",recipient,sources});
+      db.run("INSERT INTO assignments VALUES(?,?)",[seq,recipient]);
+      return;
+    } else if(action==="link") {
       const target=get(text(body.target));
       requireThat(target.project===item.project && target.id!==id,403);
       const [a,b]=[id,target.id].sort();
@@ -92,14 +106,25 @@ export function createStore(path: string) {
     event(id,action,body);
   });
   function pending(project:string,session:string) {
-    return db.query(`SELECT e.seq,e.item,e.action,e.body,i.version,i.title,i.state FROM events e JOIN items i ON i.id=e.item
-      WHERE i.project=? AND i.session=? AND e.delivered IS NULL AND e.action IN ('approved','changes','cancelled','answered','question','comment','task') ORDER BY e.seq`).all(project,session);
+    return db.query<{seq:number;item:string;action:string;body:string},[string,string]>(`SELECT e.seq,e.item,e.action,e.body,i.version,i.title,i.state FROM events e JOIN items i ON i.id=e.item
+      LEFT JOIN assignments a ON a.seq=e.seq
+      WHERE i.project=? AND coalesce(a.recipient,i.session)=? AND e.delivered IS NULL AND e.action IN ('approved','changes','cancelled','answered','question','comment','task','opinion','handoff') ORDER BY e.seq`).all(project,session).map(row=>{
+        if(!["question","opinion","handoff"].includes(row.action))return row;
+        const {sources}=JSON.parse(row.body);
+        const context=(sources??[row.item]).map((id:string)=>{
+          const item=get(id);
+          requireThat(item.project===project,403);
+          return {id,title:item.title,version:item.version,base:item.base,content:item.content};
+        });
+        return {...row,context};
+      });
   }
   function acknowledge(project:string,session:string,seq:number,answer?:string) {
-    const row=db.query<{action:string,delivered:number|null},[number,string,string]>(`SELECT action,delivered FROM events JOIN items ON items.id=events.item WHERE seq=? AND project=? AND session=?`).get(seq,project,session);
+    const row=db.query<{action:string,delivered:number|null},[number,string,string]>(`SELECT action,delivered FROM events JOIN items ON items.id=events.item LEFT JOIN assignments a ON a.seq=events.seq WHERE events.seq=? AND project=? AND coalesce(a.recipient,session)=?`).get(seq,project,session);
     requireThat(row,404);
     if(row.delivered!==null) return;
-    if(row.action==="question") text(answer,128000);
+    if(row.action==="question"||row.action==="opinion") text(answer,128000);
+    else requireThat(answer===undefined);
     db.run("UPDATE events SET delivered=?,answer=? WHERE seq=? AND delivered IS NULL",[Date.now(),answer??null,seq]);
   }
   return {db,get,publish:publish.immediate,decide:decide.immediate,annotate:annotate.immediate,pending,acknowledge};

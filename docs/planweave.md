@@ -30,7 +30,9 @@ L'interfaccia locale non ha un login autonomo: tutti i progetti configurati
 sono visibili all'operatore. Non pubblicare la porta. `PLANWEAVE_ORIGIN`
 imposta l'origine esatta del browser senza slash finale; `PLANWEAVE_SOCKET`
 seleziona il socket Unix privato del plugin (permessi `0600`). Il gateway
-privato con autenticazione e relay web separato richiede collaudo prima di
+privato può usare `PLANWEAVE_WEB_SOCKET` (percorso Unix separato, `0660`,
+gruppo condiviso tramite directory setgid). Conservare `Host` e `Origin`
+del browser. L'autenticazione e il gateway richiedono collaudo prima di
 qualsiasi passaggio da Dokploy. Nessuna rotta HTTP del browser serve i plugin.
 
 ## Plugin OpenCode V2
@@ -54,13 +56,51 @@ reale registrato. Questa build separata non registra MCP e non avvia la CLI.
   Le decisioni vengono salvate prima della consegna. L'operatore decide quando
   riprendere il lavoro. Il plugin mantiene i feedback ricevuti su disco.
 
+## Diagrammi e collaborazione
+
+Da **Nuovo** scegliere il modello di architettura, modificare il sorgente
+`plannotator-diagram`, controllare l'anteprima e salvare. Nella vista Mappa
+selezionare un nodo o collegamento per ottenere un link diretto e discutere
+l'elemento dalla scheda Attività. Mantenere gli ID quando si aggiorna la
+mappa. Il confronto con la versione precedente evidenzia modifiche agli
+attributi dei componenti con ID e ignora le coordinate dei pannelli.
+I diagrammi Mermaid restano nel documento.
+
+Il secondo parere e il passaggio di consegne richiedono una sessione che abbia
+già pubblicato nel progetto. Aprire il selettore delle fonti prima dell'invio:
+la stima approssima quattro caratteri per token e non include la cronologia
+della sessione. Vengono inviati i testi integrali delle versioni selezionate.
+Il destinatario può conservarli nello storico locale. L'accesso alle altre
+revisioni resta limitato alla sessione proprietaria. Ogni plugin con chiave di
+progetto è fidato per le sessioni di quel progetto.
+
+## Backup, ripristino e portabilità
+
+I percorsi di destinazione devono essere liberi. Operare solo su dati fidati.
+
+```sh
+bun apps/planweave/archive.ts backup "$PLANWEAVE_DATA/reviews.sqlite" /archivio/copia.sqlite
+bun apps/planweave/archive.ts restore /archivio/copia.sqlite /ripristino/reviews.sqlite
+bun apps/planweave/archive.ts export /archivio/copia.sqlite /archivio/progetto.json
+bun apps/planweave/archive.ts import /archivio/progetto.json /verifica/reviews.sqlite
+```
+
+Il backup SQLite include le preferenze e tutte le revisioni. L'esportazione
+JSON comprende tutti i progetti, le versioni, i collegamenti, gli eventi e le
+bozze, senza preferenze. Proteggere entrambi come i repository originali.
+Salvare separatamente le chiavi e la directory `client/` del plugin.
+Collaudare il ripristino fuori produzione prima di cambiare directory dati.
+
 ## Verifiche e limiti
 
 `bun run test:planweave` esegue test isolati su SQLite e socket Unix e apre
 con Chromium headless i bundle originali prodotti dalla build. Impostare
-`CHROMIUM` se l'eseguibile è diverso da `/usr/bin/chromium`. Le prove non
-usano account, provider AI o servizi remoti. Non dimostrano l'integrazione
-con un host OpenCode reale.
+`CHROMIUM` se l'eseguibile è diverso da `/usr/bin/chromium`.
+`bun apps/planweave/opencode-smoke.ts` avvia OpenCode in un profilo temporaneo,
+con il plugin compilato copiato in `.opencode/plugins/planweave/index.js`.
+Il test usa un modello simulato su loopback, chiude l'host e verifica feedback
+e risposta alla domanda dopo il riavvio. Collaudato con OpenCode 2.7.0.
+Non verifica un provider esterno né il deployment Docker.
 
 La vista Inbox di questa versione raccoglie le revisioni pendenti. La parità
 con l'intera Inbox originale, i provider AI, i comandi dei vari agenti e le

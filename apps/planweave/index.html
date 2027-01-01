@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Planweave</title>
   <link rel="stylesheet" href="/style.css">
-  <script defer src="/app.js"></script>
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
 <header>
@@ -23,6 +23,7 @@
     <div id="toolbar" hidden>
       <strong id="title"></strong><small id="state"></small>
       <select id="versions" aria-label="Versioni"></select>
+      <button id="map" hidden>Mappa</button>
       <button id="star" title="Segnalibro">☆</button>
       <button id="split">Affianca</button><button id="details">Attività</button>
     </div>
@@ -30,12 +31,17 @@
   </section>
   <aside hidden>
     <div id="actions"></div>
+    <div id="selection"></div>
     <h3>Collegamenti</h3><div id="links"></div>
     <select id="related" aria-label="Collega elemento"></select><button id="link">Collega</button>
     <h3>Cronologia</h3><section id="timeline"></section>
     <form id="message">
       <textarea required placeholder="Aggiungi un commento…" aria-label="Messaggio"></textarea>
-      <select id="mode"><option value="comment">Commento</option><option value="question">Ask this session</option><option value="task">Attività</option></select>
+      <select id="mode"><option value="comment">Commento</option><option value="question">Ask this session</option><option value="task">Attività</option><option value="opinion">Secondo parere AI</option><option value="handoff">Passaggio di consegne</option></select>
+      <section id="context" hidden>
+        <select id="recipient" aria-label="Sessione destinataria"></select>
+        <details><summary id="estimate"></summary><div id="sources"></div></details>
+      </section>
       <button>Invia</button>
     </form>
   </aside>
@@ -45,9 +51,15 @@
     <h2>Nuovo contenuto</h2>
     <select name="project" required aria-label="Progetto"></select>
     <select name="kind" aria-label="Tipo"></select>
+    <select id="template" aria-label="Modello">
+      <option value="">Scegli un modello…</option><option value="architecture">Architettura interattiva</option>
+      <option value="flow">Sequenza Mermaid</option><option value="decision">Decisione architetturale</option>
+      <option value="requirement">Requisito verificabile</option><option value="plan">Piano di lavoro</option>
+    </select>
     <input required name="title" placeholder="Titolo" maxlength="256">
     <textarea required name="content" placeholder="Markdown o diff Git"></textarea>
-    <footer><button type="button" id="dismiss">Chiudi</button><button>Salva versione</button></footer>
+    <div id="preview"></div>
+    <footer><button type="button" id="dismiss">Chiudi</button><button type="button" id="previewButton">Anteprima diagramma</button><button>Salva versione</button></footer>
   </form>
 </dialog>
 <output hidden role="status"></output>
