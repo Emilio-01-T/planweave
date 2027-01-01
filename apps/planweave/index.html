@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Planweave</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<header>
+  <button id="menu" aria-label="Navigazione">☰</button><strong>Planweave</strong>
+  <input id="search" type="search" placeholder="Cerca nel progetto…   Ctrl K" aria-label="Cerca">
+  <button id="theme" title="Tema">◐</button><button id="create">+ Nuovo</button>
+</header>
+<main>
+  <nav>
+    <select id="projects" aria-label="Progetto"></select>
+    <div id="filters"></div>
+    <section id="items"></section>
+  </nav>
+  <section id="workspace">
+    <div id="toolbar" hidden>
+      <strong id="title"></strong><small id="state"></small>
+      <select id="versions" aria-label="Versioni"></select>
+      <button id="star" title="Segnalibro">☆</button>
+      <button id="split">Affianca</button><button id="details">Attività</button>
+    </div>
+    <div id="panes"><div id="empty"><h1>Inbox</h1><p>Scegli una revisione o crea un documento.</p></div></div>
+  </section>
+  <aside hidden>
+    <div id="actions"></div>
+    <h3>Collegamenti</h3><div id="links"></div>
+    <select id="related" aria-label="Collega elemento"></select><button id="link">Collega</button>
+    <h3>Cronologia</h3><section id="timeline"></section>
+    <form id="message">
+      <textarea required placeholder="Aggiungi un commento…" aria-label="Messaggio"></textarea>
+      <select id="mode"><option value="comment">Commento</option><option value="question">Ask this session</option><option value="task">Attività</option></select>
+      <button>Invia</button>
+    </form>
+  </aside>
+</main>
+<dialog>
+  <form id="compose">
+    <h2>Nuovo contenuto</h2>
+    <select name="project" required aria-label="Progetto"></select>
+    <select name="kind" aria-label="Tipo"></select>
+    <input required name="title" placeholder="Titolo" maxlength="256">
+    <textarea required name="content" placeholder="Markdown o diff Git"></textarea>
+    <footer><button type="button" id="dismiss">Chiudi</button><button>Salva versione</button></footer>
+  </form>
+</dialog>
+<output hidden role="status"></output>
+</body>
+</html>

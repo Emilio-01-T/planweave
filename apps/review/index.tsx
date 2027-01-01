@@ -8,7 +8,7 @@ import { configurePlannotatorUI } from '@plannotator/ui/configure';
 // The page the code review server serves (Bun and Pi): it has /api/usage-count,
 // so the toolbar's anonymous usage counts go there. The Inbox, which shows
 // reviews with the same parts, leaves this off.
-configurePlannotatorUI({ usageCount: true });
+configurePlannotatorUI({ usageCount: true, webmcp: { enabled: false } });
 import '@plannotator/review-editor/styles';
 import '@plannotator/review-editor/tree-styles';
 

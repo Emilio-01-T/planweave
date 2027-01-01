@@ -21,6 +21,10 @@
     "packages/*"
   ],
   "scripts": {
+    "planweave": "bun apps/planweave/server.ts",
+    "build:planweave": "bun run build:review && bun run build:hook && bun run build:planweave-plugin",
+    "build:planweave-plugin": "bun build apps/opencode-plugin/planweave.ts --target node --outfile apps/opencode-plugin/dist/planweave.js",
+    "test:planweave": "bun test ./apps/planweave/server.test.ts && bun apps/planweave/browser-smoke.ts",
     "dev:hook": "bun run --cwd apps/hook dev",
     "dev:portal": "bun run --cwd apps/portal dev",
     "dev:marketing": "bun run --cwd apps/marketing dev",

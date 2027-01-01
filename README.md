@@ -4,7 +4,7 @@ Progetto indipendente basato sul sorgente di Plannotator (`32ddff09`).
 Obiettivo: revisioni persistenti per progetto, integrate con gli editor
 originali e i plugin nativi degli agenti. Sviluppo in corso.
 
-[Piano](docs/piano-web-app.md) · [Analisi](docs/analisi-web-app.md)
+[Avvio e limiti di Planweave](docs/planweave.md) · [Piano](docs/piano-web-app.md) · [Analisi](docs/analisi-web-app.md)
 
 ## Documentazione originale di Plannotator
 

@@ -128,3 +128,4 @@ tests/helpers/.outside-scratch-*
 
 __pycache__/
 *.pyc
+.planweave/
