@@ -1,3 +1,16 @@
+# Planweave
+
+Progetto indipendente basato sul sorgente di Plannotator (`32ddff09`).
+Obiettivo: revisioni persistenti per progetto, integrate con gli editor
+originali e i plugin nativi degli agenti. Sviluppo in corso.
+
+[Piano](docs/piano-web-app.md) · [Analisi](docs/analisi-web-app.md)
+
+## Documentazione originale di Plannotator
+
+Le istruzioni di installazione, i servizi e i collegamenti sottostanti
+riguardano la distribuzione originale di Plannotator.
+
 <p align="center">
   <img src=".github/assets/banner.webp" alt="Plannotator" width="640" />
 </p>
