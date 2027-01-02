@@ -1,3 +1,15 @@
+# Planweave
+
+Questo repository è Planweave, Web App privata multi-progetto costruita **dentro il sorgente Plannotator** (base `32ddff09`, versione `0.29.64`). Leggere [`docs/agent-guides/planweave.md`](docs/agent-guides/planweave.md) prima di modificare il codice.
+
+- **Nessuna riscrittura:** estendere server, editor, Inbox, Code Review e plugin nativi; non creare un server parallelo né ricostruire la UI. Aggiungere seam in `@plannotator/ui` o nei moduli server.
+- **Compatibilità:** i flussi originali Plannotator devono restare funzionanti; aggiornare entrambi i runtime server quando serve (eccezione: Inbox solo Bun).
+- **Agenti:** solo plugin, tool, skill, comandi, hook ed eventi nativi. Nessun MCP.
+- **Dati e produzione:** test in sandbox con `PLANNOTATOR_DATA_DIR`; nessun segreto in Git, log o prompt. Deploy, migrazioni e modifiche in produzione solo con autorizzazione esplicita; la produzione esistente resta invariata.
+- **Documentazione:** in italiano, aggiornata con prove ed esiti. Piano: [`docs/piano-web-app.md`](docs/piano-web-app.md), analisi: [`docs/analisi-web-app.md`](docs/analisi-web-app.md), stato: [`docs/stato-planweave.md`](docs/stato-planweave.md).
+
+---
+
 # Plannotator agent guidance
 
 Plannotator is a plan review UI for Claude Code that intercepts `ExitPlanMode` via hooks, letting users approve or request changes with annotated feedback. It also provides code review for git diffs and annotation of arbitrary Markdown files.
